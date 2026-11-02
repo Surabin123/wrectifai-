@@ -1,158 +1,111 @@
 # Wrectifai
 
-## Production Deployment
+Wrectifai is a vehicle-care service marketplace prototype. It brings drivers, garages, and service workflows into one web/mobile/API monorepo: users can manage accounts and vehicles, submit vehicle issue details, and access marketplace and payment flows; garage and admin routes support service-side operations.
 
-### Build and Serve Commands
+## Product and engineering scope
 
-- **Build both API and Web:** `pnpm build:all`
-  - Builds API to `dist/apps/api/main.js`
-  - Builds Web to `apps/web/.next`
+- **Customer workflows:** account access, profile and vehicle management, guided issue intake/diagnosis, marketplace requests, and payment history.
+- **Garage workflows:** garage management and service-side request handling.
+- **Operations:** admin, app configuration, and editable UI content routes.
+- **Application clients:** Next.js web app and a small Expo/React Native mobile app.
+- **Backend:** Express API with PostgreSQL access, bootstrapped tables, authentication/role middleware, and modular route groups.
 
-- **Serve both in production:** `pnpm serve:prod`
-  - Runs API on port 3000 (or `PORT` env var) - publicly accessible
-  - Runs Web on port 3001 (internal port) - for local testing
-  - Requires both projects to be built first
+The current source provides workflow and application infrastructure; this README does not claim that AI-generated diagnoses are medically/mechanically authoritative, payments are live, or remote deployments are operational. Verify provider configuration and transaction behavior before using those flows outside a development environment.
 
-- **Build and serve in one command:**
-  ```bash
-  pnpm build:all
-  pnpm serve:prod
-  ```
+## Architecture
 
-### Environment Variables
-
-Required environment variables for production:
-
-- `DATABASE_URL`: Postgres connection string for the API.
-- `WEB_ORIGINS`: Comma-separated list of allowed web origins for CORS.
-  Example: `https://your-app.vercel.app,https://your-app-git-main-your-team.vercel.app`
-- `NEXT_PUBLIC_API_BASE_URL`: API base URL used by web app.
-  - If API is same-origin under `/api`, set to `https://your-app.vercel.app/api`.
-  - If API is on another domain, set that full `/api` URL.
-- `COOKIE_SAME_SITE`: `lax` for same-site deployments, `none` for cross-site web/api.
-- `COOKIE_DOMAIN` (optional): Shared cookie domain when needed (example: `.yourdomain.com`).
-- `HOST` (optional): Server host (defaults to `0.0.0.0` for Render).
-- `PORT` (optional): API port (defaults to `3000`).
-
-Notes:
-- `COOKIE_SAME_SITE=none` requires HTTPS and secure cookies.
-- CORS now supports an explicit allowlist via `WEB_ORIGINS`.
-
-### Render Deployment
-
-For Render deployment:
-1. Connect the repository to Render
-2. Set the environment variables listed above
-3. Build command: `pnpm build:all`
-4. Start command: `pnpm serve:prod`
-5. The API will be accessible on the configured port (default: 3000)
-6. The Web app runs on port 3001 internally (for local testing only)
-
-**Note:** In a typical Render deployment, you would deploy the API and Web as separate services. The API is publicly accessible, while the Web app would be deployed as a separate static site or Next.js service.
-
-## Vercel Deployment (Alternative)
-
-Recommended setup for Vercel:
-
-- Create one Vercel project for `apps/web` (Root Directory = `apps/web`).
-- Create one Vercel project for `apps/api` (Root Directory = `apps/api`).
-- API project uses serverless catch-all handler at `apps/api/api/[...path].ts`.
-
-Set the same environment variables in Vercel as listed above.
-
----
-
-<a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>
-
-✨ Your new, shiny [Nx workspace](https://nx.dev) is ready ✨.
-
-[Learn more about this workspace setup and its capabilities](https://nx.dev/getting-started/intro#learn-nx?utm_source=nx_project&amp;utm_medium=readme&amp;utm_campaign=nx_projects) or run `npx nx graph` to visually explore what was created. Now, let's get you up to speed!
-
-## Run tasks
-
-To run tasks with Nx use:
-
-```sh
-npx nx <target> <project-name>
+```mermaid
+flowchart LR
+  Web[Next.js web client] --> API[Express API]
+  Mobile[Expo / React Native client] --> API
+  API --> Auth[Session and role middleware]
+  API --> Modules[Vehicles · Garage · Diagnosis · Marketplace · Payments · Admin]
+  Modules --> DB[(PostgreSQL)]
 ```
 
-For example:
+The API is implemented in `apps/api/src`; it creates/updates the required PostgreSQL tables through `ensureDbBootstrap()` when the app starts. The web app lives in `apps/web`, and the mobile client in `apps/mobile`. `apps/api/api/[...path].ts` adapts the Express app for a serverless route handler.
 
-```sh
-npx nx build myproject
+## Repository structure
+
+```text
+apps/api/       Express API, auth, role middleware, PostgreSQL, domain modules
+apps/web/       Next.js web application and public product assets
+apps/mobile/    Expo / React Native application
+Docs/           Product and engineering notes
+tools/          Workspace tooling
+render.yaml     Render service descriptors
+nx.json         Nx workspace configuration
 ```
 
-These targets are either [inferred automatically](https://nx.dev/concepts/inferred-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) or defined in the `project.json` or `package.json` files.
+## Requirements
 
-[More about running tasks in the docs &raquo;](https://nx.dev/features/run-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+- Node.js 22 (the root manifest declares `22.x`).
+- pnpm, using the committed `pnpm-lock.yaml`.
+- PostgreSQL reachable by the API.
+- Free local ports. The API defaults to `3000`; Next.js also defaults to `3000`, so choose a separate port for one process.
 
-## Add new projects
+## Install and run locally
 
-While you could add new projects to your workspace manually, you might want to leverage [Nx plugins](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) and their [code generation](https://nx.dev/features/generate-code?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) feature.
+From the repository root in PowerShell:
 
-To install a new plugin you can use the `nx add` command. Here's an example of adding the React plugin:
-```sh
-npx nx add @nx/react
+```powershell
+corepack enable
+corepack prepare pnpm@latest --activate
+pnpm install --frozen-lockfile
 ```
 
-Use the plugin's generator to create new projects. For example, to create a new React app or library:
+The API reads its configuration from process environment variables. No root `.env.example` or local `.env` loading step was found in the inspected source. In a dedicated PowerShell window, configure the API and start it:
 
-```sh
-# Generate an app
-npx nx g @nx/react:app demo
-
-# Generate a library
-npx nx g @nx/react:lib some-lib
+```powershell
+$env:DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/wrectifai"
+$env:JWT_SECRET = "replace-with-a-long-random-secret"
+$env:WEB_ORIGINS = "http://localhost:3001"
+$env:PORT = "3000"
+pnpm api
 ```
 
-You can use `npx nx list` to get a list of installed plugins. Then, run `npx nx list <plugin-name>` to learn about more specific capabilities of a particular plugin. Alternatively, [install Nx Console](https://nx.dev/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) to browse plugins and generators in your IDE.
+In a second window, run the web app on port 3001:
 
-[Learn more about Nx plugins &raquo;](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) | [Browse the plugin registry &raquo;](https://nx.dev/plugin-registry?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-
-## Set up CI!
-
-### Step 1
-
-To connect to Nx Cloud, run the following command:
-
-```sh
-npx nx connect
+```powershell
+$env:PORT = "3001"
+pnpm web
 ```
 
-Connecting to Nx Cloud ensures a [fast and scalable CI](https://nx.dev/ci/intro/why-nx-cloud?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects) pipeline. It includes features such as:
+The API requires a PostgreSQL database. Its startup bootstrap creates/updates the application tables; no separate migration command was found in the inspected API tree. The web/API URL and cookie settings must match the local origins. The exact API base URL is configured through `NEXT_PUBLIC_API_BASE_URL` in the web code/configuration described by the existing deployment notes.
 
-- [Remote caching](https://nx.dev/ci/features/remote-cache?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task distribution across multiple machines](https://nx.dev/ci/features/distribute-task-execution?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Automated e2e test splitting](https://nx.dev/ci/features/split-e2e-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Task flakiness detection and rerunning](https://nx.dev/ci/features/flaky-tasks?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+Other root scripts include:
 
-### Step 2
-
-Use the following command to configure a CI workflow for your workspace:
-
-```sh
-npx nx g ci-workflow
+```powershell
+pnpm build:all
+pnpm lint
+pnpm mobile
 ```
 
-[Learn more about Nx on CI](https://nx.dev/ci/intro/ci-with-nx#ready-get-started-with-your-provider?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+`pnpm serve:prod` starts the built API and Next.js server together; review its process and port behavior before using it for a hosted deployment.
 
-## Install Nx Console
+## Environment variables
 
-Nx Console is an editor extension that enriches your developer experience. It lets you run tasks, generate code, and improves code autocompletion in your IDE. It is available for VSCode and IntelliJ.
+| Variable | Purpose | Required for |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string | API |
+| `JWT_SECRET` | Signing/authentication secret | Authenticated API flows |
+| `WEB_ORIGINS` (or `WEB_ORIGIN`) | Comma-separated browser origin allowlist | Browser access to API |
+| `COOKIE_SAME_SITE` | Cookie policy (`lax`, `strict`, or `none`) | Session cookies |
+| `COOKIE_DOMAIN` | Optional shared cookie domain | Cross-subdomain deployment |
+| `HOST` | API bind host (defaults to `0.0.0.0`) | API |
+| `PORT` | API port (defaults to `3000`) | API |
+| `NEXT_PUBLIC_API_BASE_URL` | API base URL used by web client | Web client |
 
-[Install Nx Console &raquo;](https://nx.dev/getting-started/editor-setup?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+Set real values in the host environment or an ignored local configuration file after confirming how each process loads it. Never commit credentials or reuse the example secret above.
 
-## Useful links
+## Tests and quality checks
 
-Learn more:
+The root package exposes a lint script, but I did not find a test script or test files in the inspected workspace paths. `pnpm lint` runs Nx lint targets. `pnpm build:all` builds the API and web projects. I have not run these commands in this documentation-preparation workspace.
 
-- [Learn more about this workspace setup](https://nx.dev/getting-started/intro#learn-nx?utm_source=nx_project&amp;utm_medium=readme&amp;utm_campaign=nx_projects)
-- [Learn about Nx on CI](https://nx.dev/ci/intro/ci-with-nx?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [Releasing Packages with Nx release](https://nx.dev/features/manage-releases?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
-- [What are Nx plugins?](https://nx.dev/concepts/nx-plugins?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+## Deployment status
 
-And join the Nx community:
-- [Discord](https://go.nx.dev/community)
-- [Follow us on X](https://twitter.com/nxdevtools) or [LinkedIn](https://www.linkedin.com/company/nrwl)
-- [Our Youtube channel](https://www.youtube.com/@nxdevtools)
-- [Our blog](https://nx.dev/blog?utm_source=nx_project&utm_medium=readme&utm_campaign=nx_projects)
+The repository contains Render descriptors and a Vercel catch-all API adapter, but configuration files are not proof of a successful deployment. In particular, the Render API start path should be checked against the Nx output path (`dist/apps/api/main.js`), and the repository currently contains both npm and pnpm lockfiles. Resolve those inconsistencies and verify the service build/start commands before presenting deployment as working.
+
+## License
+
+The root `package.json` declares MIT. Confirm that the repository includes the corresponding license text and that assets in `apps/web/public` are compatible before redistributing the project.
