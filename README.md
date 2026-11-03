@@ -110,7 +110,7 @@ Set real values in the host environment or an ignored local configuration file a
 
 ## Tests and quality checks
 
-The root package exposes a lint script, but I did not find a test script or test files in the inspected workspace paths. `pnpm lint` runs Nx lint targets. `pnpm build:all` builds the API and web projects. I have not run these commands in this documentation-preparation workspace.
+No root test script or automated test files were found in the inspected workspace. `pnpm lint` runs Nx lint targets, and `pnpm build:all` builds the API and web projects. Run these after installing the locked workspace dependencies.
 
 ## Deploy to Render
 
