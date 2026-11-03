@@ -3,8 +3,8 @@ services:
     name: wrectifai-api
     runtime: node
     plan: free
-    buildCommand: npm install && npx nx build api
-    startCommand: node dist/api/main.js
+    buildCommand: corepack enable && corepack prepare pnpm@9 --activate && pnpm install --frozen-lockfile && pnpm exec nx build api
+    startCommand: node dist/apps/api/main.js
     envVars:
       - key: NODE_VERSION
         value: 22.11.0
@@ -12,7 +12,7 @@ services:
     name: wrectifai-web
     runtime: node
     plan: free
-    buildCommand: pnpm install --frozen-lockfile && pnpm --dir apps/web build
+    buildCommand: corepack enable && corepack prepare pnpm@9 --activate && pnpm install --frozen-lockfile && pnpm --dir apps/web build
     startCommand: pnpm --dir apps/web start
     envVars:
       - key: NODE_VERSION

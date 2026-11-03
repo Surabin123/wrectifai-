@@ -1,5 +1,11 @@
 # Wrectifai
 
+![Next.js](https://img.shields.io/badge/Next.js-111111?style=flat-square&logo=nextdotjs&logoColor=white)
+![React Native](https://img.shields.io/badge/React_Native-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Express](https://img.shields.io/badge/Express-111111?style=flat-square&logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Nx](https://img.shields.io/badge/Nx-143055?style=flat-square&logo=nx&logoColor=white)
+
 Wrectifai is a vehicle-care service marketplace prototype. It brings drivers, garages, and service workflows into one web/mobile/API monorepo: users can manage accounts and vehicles, submit vehicle issue details, and access marketplace and payment flows; garage and admin routes support service-side operations.
 
 ## Product and engineering scope
@@ -50,7 +56,7 @@ From the repository root in PowerShell:
 
 ```powershell
 corepack enable
-corepack prepare pnpm@latest --activate
+corepack prepare pnpm@9 --activate
 pnpm install --frozen-lockfile
 ```
 
@@ -95,6 +101,10 @@ pnpm mobile
 | `HOST` | API bind host (defaults to `0.0.0.0`) | API |
 | `PORT` | API port (defaults to `3000`) | API |
 | `NEXT_PUBLIC_API_BASE_URL` | API base URL used by web client | Web client |
+| `GEMINI_API_KEY` | Server-side key for the diagnosis question generator | Optional API diagnosis flow |
+| `GEMINI_MODEL` | Primary model (defaults to `gemini-2.5-flash`) | Optional diagnosis flow |
+| `GEMINI_FALLBACK_MODEL` | Backup model (defaults to `gemini-2.0-flash`) | Optional diagnosis flow |
+| `NEXT_PUBLIC_TENANT_ID` | Client tenant identifier (defaults to `default`) | Optional web configuration |
 
 Set real values in the host environment or an ignored local configuration file after confirming how each process loads it. Never commit credentials or reuse the example secret above.
 
@@ -102,9 +112,25 @@ Set real values in the host environment or an ignored local configuration file a
 
 The root package exposes a lint script, but I did not find a test script or test files in the inspected workspace paths. `pnpm lint` runs Nx lint targets. `pnpm build:all` builds the API and web projects. I have not run these commands in this documentation-preparation workspace.
 
-## Deployment status
+## Deploy to Render
 
-The repository contains Render descriptors and a Vercel catch-all API adapter, but configuration files are not proof of a successful deployment. In particular, the Render API start path should be checked against the Nx output path (`dist/apps/api/main.js`), and the repository currently contains both npm and pnpm lockfiles. Resolve those inconsistencies and verify the service build/start commands before presenting deployment as working.
+The committed `render.yaml` defines separate API and web services. The API build emits `dist/apps/api/main.js`, and the web app is built with Next.js. A deployment is not verified until both services are provisioned and their health and login flows are checked.
+
+1. Create a PostgreSQL database and use its connection URL as `DATABASE_URL` on the API service.
+2. Set a unique, high-entropy `JWT_SECRET` in the API service environment.
+3. Set `WEB_ORIGINS` to the exact public web-service origin, without a trailing slash. The default cookie policy is `lax`; if the web and API use different registrable domains, set `COOKIE_SAME_SITE=none` and use HTTPS. Production cookies are marked secure by the API.
+4. Set `NEXT_PUBLIC_API_BASE_URL` to the API origin plus `/api` on the web service before its build runs, for example `https://your-api.example/api`.
+5. If enabling diagnosis generation, set `GEMINI_API_KEY` on the API service only. The key is read server-side and must never be added to a `NEXT_PUBLIC_` variable.
+6. Deploy both services from the repository’s `render.yaml`, then check the API service logs and test registration/login from the deployed web origin.
+
+The API calls `ensureDbBootstrap()` during startup; this repository does not currently provide a separate migration command. Review the bootstrap behavior before pointing it at a database with existing data. Render configuration is a deployment recipe, not evidence of a currently running or verified deployment.
+
+## Troubleshooting
+
+- **API returns 403 for browser requests:** make sure `WEB_ORIGINS` exactly matches the deployed web origin.
+- **Login appears to succeed but the session is lost:** confirm both services use HTTPS, `COOKIE_SAME_SITE=none` is set for cross-site hosting, and the web app points to the API `/api` base URL.
+- **API startup fails before serving requests:** check `DATABASE_URL`, PostgreSQL network access, and the API logs for schema bootstrap errors.
+- **Diagnosis generation is unavailable:** configure `GEMINI_API_KEY` only on the API service and check the server logs.
 
 ## License
 
